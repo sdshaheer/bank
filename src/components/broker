@@ -1,0 +1,261 @@
+import * as React from "react";
+import {
+  Html,
+  Head,
+  Preview,
+  Body,
+  Container,
+  Section,
+  Row,
+  Column,
+  Text,
+  Button,
+  Tailwind,
+} from "@react-email/components";
+
+export interface NodeRemovalScheduleItem {
+  env: string;
+  status: "Completed" | "Planned" | "N/A" | string;
+  date?: string;
+  isCompleted?: boolean;
+  isPlanned?: boolean;
+}
+
+export interface BrokerRemovalTargetItem {
+  env: string;
+  brokerNode: string;
+}
+
+export interface OlympusBrokerRemovalNotificationProps {
+  headerTitle?: string;
+  salutation?: string;
+  introText?: string;
+  brokerNode?: string;
+  clusterName?: string;
+  environmentName?: string;
+  whenHeading?: string;
+  whenText?: string;
+  scheduleHeading?: string;
+  nodeRemovalSchedule?: NodeRemovalScheduleItem[];
+  actionHeading?: string;
+  actionText?: string;
+  brokerTargets?: BrokerRemovalTargetItem[];
+  supportHeading?: string;
+  supportText?: string;
+  supportButtonText?: string;
+  supportButtonHref?: string;
+  closingText?: string;
+  footerTaglineLeft?: string;
+  footerTaglineRight?: string;
+}
+
+export const OlympusBrokerRemovalNotificationEmail: React.FC<OlympusBrokerRemovalNotificationProps> = ({
+  headerTitle = "Olympus Platform Notification",
+  salutation = "Dear Users,",
+  brokerNode = "bdnyr031x14t1",
+  clusterName = "Confluent SMB cluster",
+  environmentName = "PRD NY",
+  introText,
+  whenHeading = "When is this happening?",
+  whenText = "The node removal activity will be performed as per the below schedule.",
+  scheduleHeading = "Node Removal schedule",
+  nodeRemovalSchedule = [
+    { env: "DEV", status: "N/A" },
+    { env: "UAT", status: "N/A" },
+    { env: "Prod NJ", status: "Completed", isCompleted: true },
+    { env: "Prod NY", date: "31 Oct 2026", status: "Planned", isPlanned: true },
+  ],
+  actionHeading = "Action Required:",
+  actionText,
+  brokerTargets = [
+    { env: "Prod NJ", brokerNode: "bdnjr005x22h5" },
+    { env: "Prod NY", brokerNode: "bdnyr031x14t1" },
+  ],
+  supportHeading = "Support and Contact",
+  supportText = "Should you have any questions or observe any issues with your applications, please contact our support team.",
+  supportButtonText = "Contact Support",
+  supportButtonHref = "mailto:support@citi.com",
+  closingText = "Thank you for your cooperation.",
+  footerTaglineLeft = "A Mission of Enabling Growth & Economic Progress",
+  footerTaglineRight = "Transforming Citi",
+}) => {
+  return (
+    <Tailwind>
+      <Html>
+        <Head>
+          <style>{`
+            body {
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+              margin: 0;
+              padding: 0;
+              background-color: #f1f5f9;
+            }
+          `}</style>
+        </Head>
+        <Preview>{headerTitle} - Broker Node Removal ({environmentName})</Preview>
+        <Body className="bg-slate-100 py-6 px-2">
+          <Container className="bg-white border border-solid border-slate-200 rounded-md max-w-2xl mx-auto shadow-sm overflow-hidden">
+            
+            {/* Header Title */}
+            <Section className="pt-6 px-6 pb-2 text-center">
+              <h1 className="text-blue-600 text-2xl font-bold tracking-tight m-0 mb-4 text-center">
+                {headerTitle}
+              </h1>
+            </Section>
+
+            {/* Dear Users & Intro */}
+            <Section className="px-6 mb-4">
+              <Text className="text-slate-800 text-xs font-semibold m-0 mb-2">
+                {salutation}
+              </Text>
+              <Text className="text-slate-700 text-xs leading-relaxed m-0 mb-4">
+                {introText ? (
+                  introText
+                ) : (
+                  <>
+                    This communication is to inform you that as part of ongoing infrastructure maintenance and optimization,{" "}
+                    <strong className="text-slate-900 font-bold">{brokerNode}</strong> broker node will be removed from the{" "}
+                    {clusterName} in {environmentName} environment.
+                  </>
+                )}
+              </Text>
+              <div className="border-t border-solid border-slate-200 my-4" />
+            </Section>
+
+            {/* When is this happening? */}
+            <Section className="px-6 mb-4">
+              <h2 className="text-blue-600 text-sm font-bold m-0 mb-2">
+                {whenHeading}
+              </h2>
+              <Text className="text-slate-700 text-xs leading-relaxed m-0 mb-3">
+                {whenText}
+              </Text>
+
+              {/* Node Removal Schedule Table */}
+              <div className="mb-4">
+                <div className="text-slate-900 font-bold text-xs mb-2">
+                  {scheduleHeading}
+                </div>
+                <table className="w-full border-collapse border border-solid border-slate-200 text-center">
+                  <thead>
+                    <tr className="bg-blue-600 text-white font-bold text-xs">
+                      {nodeRemovalSchedule.map((item, idx) => (
+                        <th key={idx} className="py-2 px-3 border border-solid border-blue-500">
+                          {item.env}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="bg-white">
+                      {nodeRemovalSchedule.map((item, idx) => (
+                        <td key={idx} className="py-3 px-2 border border-solid border-slate-200 text-xs align-middle">
+                          {item.isCompleted ? (
+                            <span className="text-green-600 font-bold">{item.status}</span>
+                          ) : item.isPlanned ? (
+                            <div>
+                              {item.date && (
+                                <div className="text-slate-800 font-medium mb-0.5">{item.date}</div>
+                              )}
+                              <span className="text-orange-500 font-bold">{item.status}</span>
+                            </div>
+                          ) : (
+                            <span className="text-slate-700 font-medium">{item.status}</span>
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div className="border-t border-solid border-slate-200 my-4" />
+            </Section>
+
+            {/* Action Required */}
+            <Section className="px-6 mb-4">
+              <h2 className="text-blue-600 text-sm font-bold m-0 mb-2">
+                {actionHeading}
+              </h2>
+              <Text className="text-slate-700 text-xs leading-relaxed m-0 mb-3">
+                {actionText ? (
+                  actionText
+                ) : (
+                  <>
+                    It is <strong className="text-slate-900 font-bold">strongly recommended</strong> that all application teams review and update their application configuration files to remove the brokers mentioned below from the bootstrap server list.
+                  </>
+                )}
+              </Text>
+
+              {/* Target Brokers Table */}
+              <div className="mb-4">
+                <table className="w-full border-collapse border border-solid border-slate-200 text-center">
+                  <thead>
+                    <tr className="bg-blue-600 text-white font-bold text-xs">
+                      {brokerTargets.map((target, idx) => (
+                        <th key={idx} className="py-2 px-4 border border-solid border-blue-500">
+                          {target.env}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="bg-white">
+                      {brokerTargets.map((target, idx) => (
+                        <td key={idx} className="py-2.5 px-3 border border-solid border-slate-200 text-xs font-medium text-slate-800 align-middle">
+                          {target.brokerNode}
+                        </td>
+                      ))}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <div className="border-t border-solid border-slate-200 my-4" />
+            </Section>
+
+            {/* Support and Contact Section */}
+            <Section className="px-6 mb-5">
+              <h2 className="text-blue-600 text-sm font-bold m-0 mb-2">
+                {supportHeading}
+              </h2>
+              <Text className="text-slate-700 text-xs leading-relaxed m-0 mb-3">
+                {supportText}
+              </Text>
+
+              <div className="my-2.5">
+                <Button
+                  href={supportButtonHref}
+                  className="bg-blue-600 text-white font-bold text-xs py-2 px-5 rounded text-center inline-block cursor-pointer shadow-sm hover:bg-blue-700"
+                >
+                  {supportButtonText}
+                </Button>
+              </div>
+
+              <Text className="text-slate-700 text-xs leading-normal m-0 mt-3">
+                {closingText}
+              </Text>
+            </Section>
+
+            {/* Citi Footer Banner */}
+            <Section className="bg-slate-900 text-white py-4 px-6">
+              <Row>
+                <Column className="w-24 text-left align-middle">
+                  <span className="text-white text-2xl font-bold tracking-tight">
+                    c<span className="text-rose-600">i</span>ti
+                  </span>
+                </Column>
+                <Column className="text-right align-middle">
+                  <Text className="text-slate-300 text-[11px] m-0">
+                    {footerTaglineLeft} | <span className="text-sky-400 font-semibold">{footerTaglineRight}</span>
+                  </Text>
+                </Column>
+              </Row>
+            </Section>
+
+          </Container>
+        </Body>
+      </Html>
+    </Tailwind>
+  );
+};
+
+export default OlympusBrokerRemovalNotificationEmail;
