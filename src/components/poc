@@ -1,0 +1,30 @@
+Build a two-repository email architecture POC that eliminates Node.js from production while keeping React Email + Tailwind for authoring and live preview:
+
+1. Repository 1: `react-templates-repo` (Authoring + Build-Time Export)
+- Tech stack: React 18, `@react-email/components`, `@react-email/render`, `react-email`, `tsx`, `typescript`, plus a minimal `pom.xml` (`packaging: jar`) to package compiled templates from `dist/`.
+- Create `src/hbs.tsx` with dual-mode helpers controlled by `process.env.EXPORT_HBS === "true"`:
+  - `hbsText(tag, previewValue)`: emits `{{tag}}` when `EXPORT_HBS=true`, otherwise renders `previewValue` for clean browser preview (`npm run dev` on port 3000).
+  - `hbsRaw(tag, previewValue)`: emits `{{{tag}}}` (unescaped) for URLs/hrefs when exporting, otherwise renders `previewValue`.
+  - `HbsEach`: emits `{{#each of}}...{{/each}}` around 1 template block when exporting, otherwise maps over `previewItems`.
+  - `HbsIf`, `HbsIfBranch`, `HbsElseIfBranch`, `HbsElseBranch`: emit `{{#if}}` / `{{else if}}` / `{{else}}` / `{{/if}}` when exporting, otherwise render only matching preview branches.
+- Important authoring rules for `.tsx` templates:
+  - Wrap templates in `<Tailwind>` so classes compile to email-safe inline CSS (avoid `rem` where possible or prefer explicit `px` classes like `p-[16px]`, `text-[15px]` for Outlook compatibility).
+  - Do NOT put `<h1..h4>` or `<Heading>` tags around Handlebars variables like `{{title}}`—React Email's `plainText: true` renderer uppercases headings to `{{TITLE}}`, breaking case-sensitive Handlebars keys. Use styled `<Text>` components instead.
+  - Keep `src/hbs.tsx` outside `email-templates/` so `email dev --dir ./email-templates` doesn't list it as a template.
+  - Use `hbsRaw` for `<Button href={...}>` and `<a href={...}>` so URLs aren't HTML-escaped or `%7B`-encoded.
+- Create `src/export-templates.ts` to render all registered templates to both `.html` and `.txt` (`{ plainText: true }`) inside `dist/templates/`.
+- `package.json` scripts:
+  - `"dev": "email dev --dir ./email-templates -p 3000"`
+  - `"export": "EXPORT_HBS=true tsx src/export-templates.ts"`
+  - `"publish:local": "npm run export && mvn clean install"` (installs `com.nuvi:email-templates:1.0.0-SNAPSHOT` JAR to `~/.m2/repository`).
+
+2. Repository 2: `java-only-poc` (Pure Java Runtime, Zero Node.js)
+- Tech stack: Spring Boot 3.2.x (Java 17), `spring-boot-starter-web`, `spring-boot-starter-mail`, `com.github.jknack:handlebars:4.4.0`, and dependency `com.nuvi:email-templates:1.0.0-SNAPSHOT`.
+- Do NOT store `.tsx` or `.html` templates inside `java-only-poc`—load them exclusively from `classpath:/templates/` via the `email-templates` dependency JAR.
+- Implement `TemplateRenderService` using `ClassPathTemplateLoader("/templates", ".html")` and `(".txt")` with `ConcurrentHashMap` caching to render HTML and plain text in-process.
+- Implement `EmailSenderService` using `JavaMailSender` (`MimeMessageHelper` multipart with both plain text and HTML) and configure Ethereal SMTP in `application.properties` on port `8086`.
+- Expose REST endpoints in `EmailController`:
+  - `GET /api/emails/preview?template=...` (returns rendered HTML)
+  - `GET /api/emails/open-in-mail` (saves `.eml` and opens locally)
+  - `POST /api/emails/send-...` (accepts JSON payload or uses mock service and sends via SMTP)
+- Add JUnit tests in `TemplateRenderServiceTest` asserting all dynamic fields, loops, conditional Tailwind colors, unescaped `href` URLs, and that zero unresolved `{{` tags remain in both HTML and plain text.
