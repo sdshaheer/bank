@@ -1,0 +1,35 @@
+We duplicated our two existing email POC repos into new folders (leaving `react-templates-repo` and `java-only-poc` untouched) to build a 2-repo, Java-only email template & self-service sender platform:
+
+1. Cloned / Duplicated Repos
+- `react-templates-repo` -> `react-templates-ui-poc` (holds React Email templates + the Sender React UI in `ui/`)
+- `java-only-poc` -> `java-email-api-poc` (Spring Boot API that renders Handlebars templates in-process from the Maven JAR and sends SMTP emails)
+
+2. Architecture Overview
+- Preview 1 (Template Authoring, port 3000): Template developers build `.tsx` templates using React Email + Tailwind (`npm run dev`) with dummy `PREVIEW_DATA` and no Java dependency.
+- Build & Gating (`export-templates.ts` -> Maven JAR): Only templates registered with `enabled: true` in `src/export-templates.ts` are compiled to Handlebars `.html`/`.txt` + `templates-manifest.json` and packaged into `com.nuvi:email-templates-with-manifest:1.0.0-SNAPSHOT` (`npm run publish:local`).
+- Java Email API (`java-email-api-poc`, port 8086):
+  - `TemplateManifestService` loads `templates-manifest.json` from the JAR on startup and keeps only `enabled` templates whose `.html` and `.txt` exist on the classpath.
+  - `GET /api/templates` returns the enabled templates and their field schemas/defaults.
+  - `POST /api/emails/preview` renders HTML, plain-text, and `{{subject}}` in-process via `Handlebars.java`.
+  - `POST /api/emails/send` renders and sends via `JavaMailSender` with `to`, `cc`, `bcc`, `subject`, and `data`.
+- Sender UI (`react-templates-ui-poc/ui/`, port 3001):
+  - `ui/src/templateConfig.ts` (`UI_VISIBLE_TEMPLATES`) acts as a second UI-level allowlist controlling which templates from `GET /api/templates` appear in the UI dropdown.
+  - Shared top bar for Template selector, `To` (users list), `CC`, `BCC`, and Email Title/Subject.
+  - Dynamic form renders only the editable fields (dropdowns, text/textarea, row builders — no raw JSON) while static template copy is auto-populated from `defaultData`.
+  - Preview 2 (Live Java Preview): Debounced `POST /api/emails/preview` renders the exact Java-generated HTML in an isolated `<iframe>` (plus Plain Text tab) before `POST /api/emails/send`.
+
+3. Key Changes Made
+- `react-templates-ui-poc`:
+  - Updated `pom.xml` (`com.nuvi:email-templates-with-manifest:1.0.0-SNAPSHOT`) and `package.json` (`publish:local`, `ui:build`, `ui:start`).
+  - Updated `src/export-templates.ts` with `enabled` gating, `defaultData` for static copy, and typed `fields` for `OlympusBrokerRemovalNotificationHandleBar` and `OlympusPlatformNotificationHandleBar` (removed `AlertEmailHandleBar`).
+  - Added `ui/` (`public/index.html`, `public/styles.css`, `server.mjs`, `src/main.tsx`, `src/App.tsx`, `src/templateConfig.ts`) bundled via `esbuild`.
+- `java-email-api-poc`:
+  - Updated `pom.xml` to depend on `com.nuvi:email-templates-with-manifest:1.0.0-SNAPSHOT`.
+  - Added `TemplateManifestService.java` and `TemplateController.java` (`GET /api/templates`).
+  - Updated `TemplateRenderService.java` (`renderInline`), `EmailSenderService.java` (`sendEmail` with `to`/`cc`/`bcc`), and `EmailController.java` (`POST /api/emails/preview`, `POST /api/emails/send` with CORS).
+  - Removed unused `AlertEmailPayload`, `AlertItem`, `BrokerRemovalEmailPayload`, and `ElasticMockQueryService`, and updated `TemplateAndPreviewControllerTest` and `TemplateRenderServiceTest` (3/3 passing).
+
+4. How to Run
+- Terminal 1 (Java API): `cd java-email-api-poc && mvn spring-boot:run`
+- Terminal 2 (Sender UI): `cd react-templates-ui-poc && npm run ui:start`
+- Open `http://localhost:3001` (and `npm run dev` on port `3000` for template authoring preview).
